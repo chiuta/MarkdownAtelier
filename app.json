@@ -3,7 +3,7 @@
   "slug": "markdownatelier",
   "name": "MarkdownAtelier — atelier de scriere Markdown",
   "version": "2.4.3",
-  "updated": "2026-11-20",
+  "updated": "2026-11-22",
   "description": "Editor Markdown autonom, single-file: preview live, ecuații LaTeX (MathML nativ), teme multiple, export PDF și HTML. Fără server, fără cont, fără rețea.",
   "egress": [],
   "permissions": [
@@ -15,8 +15,8 @@
   "storageKeys": [
     "markdownatelier.v1"
   ],
-  "sizeBytes": 856665,
-  "sha256": "c470c52b71038aa316430a472d5075c0dbe5177cc401de3675350fa2ba70bb32",
+  "sizeBytes": 856725,
+  "sha256": "806ee5787397c2179f35e6381c3dcdee8cd2690ce44a86539d7dcd29ae0870f7",
   "csp": {
     "present": true,
     "directives": {
@@ -31,7 +31,8 @@
       "worker-src": "'self' blob:",
       "script-src": "'self' blob: sha256×7",
       "connect-src": "'self'",
-      "manifest-src": "'self'"
+      "manifest-src": "'self'",
+      "upgrade-insecure-requests": "''"
     },
     "scriptInline": "hash",
     "connect": "'self'"
