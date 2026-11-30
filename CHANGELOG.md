@@ -2,6 +2,14 @@
 
 Format: [SemVer](https://semver.org/lang/ro/) (MAJOR.MINOR.PATCH). Istoricul complet al versiunilor anterioare este în secțiunea „Istoric / Changelog” din [README.ro.md](README.ro.md).
 
+## 2.5.0 — 2026-11-29
+
+- Nou: **șabloane** (butonul din bara de sus): CV, raport (cu cuprins și tabel) și scrisoare, scrise pentru toate cele 8 limbi (opt variante pe șablon, aceeași structură, verificat în test). Fiecare se folosește ca document nou sau se descarcă ca fișier `.md`; încep cu un comentariu care le marchează drept șabloane, iar câmpurile sunt între `[paranteze]`. Textele din fr/it/es/pt/de/hu sunt asistate de AI.
+- Nou: **fișă interactivă de sintaxă** în Ajutor: 12 exemple cu rezultatul randat lângă cod și butonul „Inserează în editor”.
+- Îmbunătățit: **PDF curat prin tipărire** — adresa linkurilor după text, anteturile de tabel se repetă pe fiecare pagină (tabelele lungi nu mai sar întregi pe pagina următoare), rândurile și imaginile nu se rup, codul se împachetează în margini, orfani/văduve; verificat prin generarea unui PDF real și citirea lui cu `pdftotext`.
+- Teste: `tests/templates-print.test.mjs` (23 de verificări, axe pe ferestrele noi).
+- Limite: PDF-ul rămâne cel al browserului (Tipărește → Salvează ca PDF), fără fișier PDF scris de aplicație și fără numerotarea paginilor (nu am putut-o verifica în Chromium-ul de test, deci n-am inclus-o); „modul scriitor” nu a fost adăugat: modul de concentrare există deja (Setări → Mod de concentrare).
+
 ## 2.4.3 — 2026-11-20
 
 - fff-kit 1.8.1: când `localStorage`/`sessionStorage` aruncă sau lipsesc (cookie-uri și date de site blocate, WebView fără stocare, `<iframe sandbox>`), kitul pune în loc o stocare în memorie, iar pagina pornește în loc să se oprească; datele nu se păstrează după închiderea paginii
