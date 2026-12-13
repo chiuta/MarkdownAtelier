@@ -15,8 +15,8 @@
   "storageKeys": [
     "markdownatelier.v1"
   ],
-  "sizeBytes": 880449,
-  "sha256": "40e428e3422e8961064021a820ca6ed5f6eed3fee26cc4d9222f2315c715db97",
+  "sizeBytes": 880828,
+  "sha256": "7f22fec4b6dc735b0d800893938957d590c0893b273f30bd299a0acaf9b6df8b",
   "csp": {
     "present": true,
     "directives": {
@@ -75,7 +75,7 @@
     ]
   },
   "kit": {
-    "version": "1.8.2",
+    "version": "1.8.3",
     "modules": [
       "core",
       "store",
