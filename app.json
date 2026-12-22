@@ -15,8 +15,8 @@
   "storageKeys": [
     "markdownatelier.v1"
   ],
-  "sizeBytes": 913182,
-  "sha256": "ef02d438d676169ee750b0b11b7cc4ec1e99f05e904abf1d453bd33637099820",
+  "sizeBytes": 915620,
+  "sha256": "ae846f340ce07276874945ae971acf9921a439166e9d1bbfabd0545ad8c6b7c4",
   "csp": {
     "present": true,
     "directives": {
@@ -29,7 +29,7 @@
       "base-uri": "'self'",
       "form-action": "'self'",
       "worker-src": "'self' blob:",
-      "script-src": "'self' blob: sha256×7",
+      "script-src": "'self' blob: sha256×8",
       "connect-src": "'self'",
       "manifest-src": "'self'",
       "upgrade-insecure-requests": "''"
