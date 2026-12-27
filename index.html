@@ -8170,7 +8170,7 @@ dialog.fff-p2p .fff-p2p-warn{background:#3b2f0e;color:#ffe9b0;border-color:#d9a4
 /* Accesibilitate: inel de focus vizibil pentru navigare la tastatură. */
 :focus-visible{outline:2px solid #4a90d9;outline-offset:2px;border-radius:2px}
 </style>
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; font-src 'self' data:; media-src 'self' blob: data:; object-src 'none'; base-uri 'self'; form-action 'self'; worker-src 'self' blob:; script-src 'self' blob: 'sha256-Xfi2lWpNsue3ofcSa6nKIqNj6Ud5N0Nl6+HJdsYSgNY=' 'sha256-QrjB1MbPYLmnffTbp57xa6SwKTdVSUGUyaLDtOnyJ+k=' 'sha256-tTUHqL2flnqekBmKEwbZqwyXnfoH0F5zmFlMvQviFqQ=' 'sha256-WVTmx+/MPhuGRRMtyNuPoMXfOABO4xprmBH6fflKQ3Q=' 'sha256-YO40Pa9U54kBXfBS8s7ySLVhwIuT7JC9cMSApha5DIk=' 'sha256-pCPehtPrto62OGjTV3gh/ccsK/TzfKMrBbObhGIIza4=' 'sha256-TJ8DqKmMMbKOHOS9f/5mb3D/yxHhiuR68FFVT6bLSxw=' 'sha256-oYISwcu9ke0o6TuUMNjPJxQw8w6LC6/kQwqsZ5NKdh0='; connect-src 'self'; manifest-src 'self'; upgrade-insecure-requests">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; font-src 'self' data:; media-src 'self' blob: data:; object-src 'none'; base-uri 'self'; form-action 'self'; worker-src 'self' blob:; script-src 'self' blob: 'sha256-Xfi2lWpNsue3ofcSa6nKIqNj6Ud5N0Nl6+HJdsYSgNY=' 'sha256-QrjB1MbPYLmnffTbp57xa6SwKTdVSUGUyaLDtOnyJ+k=' 'sha256-tTUHqL2flnqekBmKEwbZqwyXnfoH0F5zmFlMvQviFqQ=' 'sha256-WVTmx+/MPhuGRRMtyNuPoMXfOABO4xprmBH6fflKQ3Q=' 'sha256-YO40Pa9U54kBXfBS8s7ySLVhwIuT7JC9cMSApha5DIk=' 'sha256-oZTg/D3eFtPue+TXqPJ3snmDOtu/5+t5ygz8GFRVz9Y=' 'sha256-TJ8DqKmMMbKOHOS9f/5mb3D/yxHhiuR68FFVT6bLSxw=' 'sha256-oYISwcu9ke0o6TuUMNjPJxQw8w6LC6/kQwqsZ5NKdh0='; connect-src 'self'; manifest-src 'self'; upgrade-insecure-requests">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>MarkdownAtelier — atelier de scriere Markdown</title>
 <meta name="description" content="Editor Markdown autonom, single-file: preview live, ecuații LaTeX (MathML nativ), teme multiple, export PDF și HTML. Fără server, fără cont, fără rețea.">
@@ -10054,7 +10054,44 @@ function loadState(){
   }
   if(!state.activeId||!state.docs.find(d=>d.id===state.activeId))state.activeId=state.docs[0].id;
 }
-function saveState(){try{localStorage.setItem(LS_KEY,JSON.stringify(state));}catch(e){toast(LW("full"));}}
+/* mai multe file: înainte de scriere se unește pe id cu ce a salvat cealaltă filă */
+function delMark(id){(state.deleted||(state.deleted={}))[id]=Date.now();}
+function mergeDoc(mine,other){
+  const win=(+other.updated||0)>(+mine.updated||0)?other:mine,lose=win===other?mine:other;
+  const notes=new Map();[lose,win].forEach(x=>(Array.isArray(x.notes)?x.notes:[]).forEach(n=>{if(n&&typeof n.q==="string"&&typeof n.text==="string")notes.set(n.id,n);}));
+  const okV=v=>v&&typeof v==="object"&&Array.isArray(v.snaps)&&v.branches&&typeof v.branches==="object";
+  let vers=okV(win.vers)?win.vers:(okV(lose.vers)?lose.vers:null);
+  if(okV(win.vers)&&okV(lose.vers)){
+    const snaps=new Map();[lose.vers,win.vers].forEach(v=>v.snaps.forEach(x=>{if(x)snaps.set(x.id,x);}));
+    const branches=Object.assign({},lose.vers.branches,win.vers.branches);
+    for(const k of Object.keys(branches)){const a=snaps.get(lose.vers.branches[k]),b=snaps.get(branches[k]);if(a&&b&&a.ts>b.ts)branches[k]=a.id;}
+    vers=Object.assign({},win.vers,{branches,snaps:[...snaps.values()].sort((a,b)=>a.ts-b.ts)});
+  }
+  if(win!==mine)Object.assign(mine,win);
+  if(vers)mine.vers=vers;
+  if(notes.size)mine.notes=[...notes.values()];
+  return mine;
+}
+function mergeStored(){
+  let o=null;try{o=JSON.parse(localStorage.getItem(LS_KEY));}catch(e){}
+  if(!o||!Array.isArray(o.docs))return;
+  const del=Object.assign({},o.deleted,state.deleted);state.deleted=del;
+  o.docs.forEach(d=>{if(!d||typeof d!=="object")return;const m=state.docs.find(x=>x.id===d.id);if(m)mergeDoc(m,d);else if(!del[d.id])state.docs.push(d);});
+  state.docs=state.docs.filter(d=>!(del[d.id]>=d.updated));
+  state.docs.forEach(d=>{if(Array.isArray(d.notes))d.notes=d.notes.filter(n=>!del[n.id]);});
+}
+function saveState(){
+  try{mergeStored();localStorage.setItem(LS_KEY,JSON.stringify(state));setSaved(true);return true;}
+  catch(e){setSaved(false);toast(LW("full"));return false;}
+}
+let saveFailed=false;
+function setSaved(ok){
+  const el=$("#stSaved");if(!el||(ok&&!saveFailed))return;
+  saveFailed=!ok;el.classList.toggle("saved",ok);
+  el.style.color=ok?"":"#d32f2f";el.style.cursor=ok?"":"pointer";el.onclick=ok?null:backupAll;
+  el.textContent=ok?t("savedNow"):LW("full")+" · ⤓ "+t("backup");
+}
+function showSaved(){$("#stSaved").textContent=t("savedNow");$("#stSaved").classList.add("saved");}
 function saveSettings(){try{localStorage.setItem(LS_SET,JSON.stringify(settings));}catch(e){}}
 function activeDoc(){return state.docs.find(d=>d.id===state.activeId);}
 function newDocObj(content,title){return {id:uid(),title:title||t("untitled"),content:content||"",created:Date.now(),updated:Date.now()};}
@@ -10224,7 +10261,7 @@ function persist(){
   if(d.autoTitle){const m=editor.value.match(/^#{1,6}[ \t]+(.+?)[ \t#]*$/m);if(m&&m[1].trim()){d.title=m[1].trim().slice(0,200);if(docTitle.value!==d.title)docTitle.value=d.title;}}
   dirty=true;$("#stSaved").textContent=t("saving");$("#stSaved").classList.remove("saved");
   clearTimeout(saveTimer);
-  saveTimer=setTimeout(()=>{saveState();if(d.autoTitle)renderDocList();dirty=false;$("#stSaved").textContent=t("savedNow");$("#stSaved").classList.add("saved");},500);
+  saveTimer=setTimeout(()=>{const ok=saveState();if(d.autoTitle)renderDocList();if(ok){dirty=false;showSaved();}},500);
 }
 
 /* ===================================================================
@@ -10341,7 +10378,7 @@ function syncScroll(){
    =================================================================== */
 function loadDoc(id){
   saveState();
-  state.activeId=id;const d=activeDoc();
+  state.activeId=id;const d=activeDoc();findState.matches=[];
   editor.value=d.content;docTitle.value=d.title;
   render();updateCursor();editor.scrollTop=0;preview.scrollTop=0;
   renderDocList();saveState();
@@ -10349,7 +10386,7 @@ function loadDoc(id){
 function newDoc(content){
   const d=newDocObj(content||"# ",t("untitled"));
   d.autoTitle=!content||content==="# ";
-  state.docs.unshift(d);state.activeId=d.id;
+  state.docs.unshift(d);state.activeId=d.id;findState.matches=[];
   editor.value=d.content;docTitle.value=d.title;
   saveState();render();renderDocList();editor.focus();
   closeAll();
@@ -10369,7 +10406,7 @@ function askConfirm(msg,yes){
 }
 function delDoc(id){
   askConfirm(t("confDel"),()=>{
-    state.docs=state.docs.filter(d=>d.id!==id);
+    state.docs=state.docs.filter(d=>d.id!==id);delMark(id);
     if(!state.docs.length){newDoc(welcomeDoc());}
     else if(state.activeId===id){loadDoc(state.docs[0].id);}
     saveState();renderDocList();
@@ -10421,18 +10458,21 @@ function restoreBackup(f){
     let j;try{j=JSON.parse(r.result);}catch(e){toast(t("badBackup"));return;}
     const arr=j&&j.app==="MarkdownAtelier"&&Array.isArray(j.docs)?j.docs:null;
     if(!arr){toast(t("badBackup"));return;}
-    let added=0;
+    let added=0;mergeStored();
     arr.forEach(d=>{
       if(!d||typeof d!=="object"||typeof d.content!=="string")return;
       const ex=state.docs.find(x=>x.id===String(d.id));
-      if(ex&&ex.content===d.content)return; /* deja prezent, identic */
+      const extra={updated:0,vers:d.vers,notes:d.notes};
+      if(ex&&ex.content===d.content){mergeDoc(ex,extra);return;} /* deja prezent: se adaugă doar istoricul și comentariile lipsă */
       const o=newDocObj(d.content,String(d.title||"").slice(0,200)||t("untitled"));
       o.created=+d.created||o.created;o.updated=+d.updated||o.updated;
-      if(!ex&&d.id)o.id=String(d.id);
+      if(!ex&&d.id&&!(state.deleted||{})[d.id])o.id=String(d.id);
+      if(typeof d.autoTitle==="boolean")o.autoTitle=d.autoTitle;
+      mergeDoc(o,extra);
       state.docs.push(o);added++;
     });
-    saveState();renderDocList();
-    toast(t("restored").replace("{n}",added));
+    const ok=saveState();renderDocList();
+    if(ok)toast(t("restored").replace("{n}",added));
   };
   r.readAsText(f);
 }
@@ -10722,6 +10762,8 @@ function findNext(d,keep){if(!findState.matches.length){doFind(keep);return;}fin
 function replaceOne(){
   if(findState.idx<0||!findState.matches.length)return;
   const [s,e]=findState.matches[findState.idx];
+  const cur=editor.value.slice(s,e),q=$("#findInput").value;
+  if(findState.caseSensitive?cur!==q:cur.toLowerCase()!==q.toLowerCase()){doFind(false);return;}
   const rv=$("#replInput").value;editor.setRangeText(rv,s,e,"end");persist();render();doFind(false,s+rv.length);
 }
 function replaceAll(){
@@ -10731,6 +10773,7 @@ function replaceAll(){
   const rv=$("#replInput").value;editor.value=editor.value.replace(re,()=>rv);persist();render();doFind();
 }
 $("#findInput").addEventListener("input",()=>doFind(true));
+editor.addEventListener("input",()=>{if(!$("#findbar").classList.contains("show"))return;const a=editor.selectionStart,b=editor.selectionEnd,top=editor.scrollTop;doFind(true,a);editor.setSelectionRange(a,b);editor.scrollTop=top;});
 $("#findNext").onclick=()=>findNext(1);
 $("#findPrev").onclick=()=>findNext(-1);
 $("#findCase").onclick=function(){findState.caseSensitive=!findState.caseSensitive;this.classList.toggle("on",findState.caseSensitive);doFind(true);};
@@ -10891,7 +10934,7 @@ function verDirty(d){const h=verHead(d);return h?h.content!==editor.value:editor
 function verSave(label,quiet){
   const d=activeDoc();if(!d)return null;
   if(!verDirty(d)&&!verData(d).pending){if(!quiet)toast(t("ver_same"));return null;}
-  const s=verCommit(d,label);saveState();if(!quiet)toast(t("ver_saved"));return s;
+  const s=verCommit(d,label);if(saveState()&&!quiet)toast(t("ver_saved"));return s;
 }
 function verNewBranch(name){
   const d=activeDoc();if(!d)return false;const v=verData(d);
@@ -10906,15 +10949,15 @@ function verSwitch(name){
   const d=activeDoc();if(!d)return;const v=verData(d);
   if(!own(v.branches,name)||name===v.cur)return;
   if(verDirty(d))verCommit(d,t("ver_auto"));
-  v.cur=name;const h=verHead(d);
+  v.cur=name;findState.matches=[];const h=verHead(d);
   if(h){editor.value=h.content;persist();render();}
   saveState();toast(t("ver_switched").replace("{b}",name));
 }
 function verRestore(id){
   const d=activeDoc();const s=d&&verSnap(d,id);if(!s)return;
   if(verDirty(d))verCommit(d,t("ver_auto"));
-  editor.value=s.content;persist();render();
-  saveState();toast(t("ver_restored"));
+  editor.value=s.content;findState.matches=[];persist();render();
+  if(saveState())toast(t("ver_restored"));
 }
 function verMerge(from){
   const d=activeDoc();if(!d)return null;const v=verData(d);
@@ -10925,7 +10968,7 @@ function verMerge(from){
   const bid=verBase(d,oh,th),base=bid?verSnap(d,bid).content:"";
   const ours=editor.value,theirs=verSnap(d,th).content;
   const r=merge3(base,ours,theirs,v.cur,from);
-  editor.value=r.text;persist();render();
+  editor.value=r.text;findState.matches=[];persist();render();
   v.pending=th;
   if(!r.conflicts){verCommit(d,"merge "+from);toast(t("ver_merged").replace("{b}",from));}
   else toast(t("ver_conf").replace("{b}",from).replace("{n}",r.conflicts));
@@ -10956,7 +10999,7 @@ function noteAdd(text){
   notesOf(d).push({id:uid(),q:editor.value.slice(a,Math.min(b,a+300)),pos:a,text:text.slice(0,2000),ts:Date.now()});
   saveState();return true;
 }
-function noteDel(id){const d=activeDoc();if(!d)return;d.notes=notesOf(d).filter(n=>n.id!==id);saveState();}
+function noteDel(id){const d=activeDoc();if(!d)return;delMark(id);d.notes=notesOf(d).filter(n=>n.id!==id);saveState();}
 function noteGo(n){
   const i=noteLocate(n);if(i<0)return;
   closeAll();editor.focus();editor.setSelectionRange(i,i+n.q.length);
@@ -11156,7 +11199,11 @@ $("#piiScan").onclick=()=>{
 function importMdFile(f){
   if(!f)return;
   const r=new FileReader();
-  r.onload=()=>{newDoc(r.result);docTitle.value=f.name.replace(/\.(md|markdown|txt)$/i,"");const d=activeDoc();if(d)d.title=docTitle.value;saveState();toast(t("savedToast"));};
+  r.onload=()=>{newDoc(r.result);docTitle.value=f.name.replace(/\.(md|markdown|txt)$/i,"");const d=activeDoc();if(d)d.title=docTitle.value;
+    if(saveState()){toast(t("savedToast"));return;}
+    /* nu încape: documentul importat se scoate, restul rămâne salvabil */
+    state.docs=state.docs.filter(x=>x!==d);if(!state.docs.length)newDoc("# ");else{state.activeId=state.docs[0].id;editor.value=state.docs[0].content;docTitle.value=state.docs[0].title;render();renderDocList();}
+    saveState();toast(LW("full")+" · "+f.name+" ("+Math.ceil(f.size/1024)+" KB)",5000);};
   r.readAsText(f);
 }
 $("#btnImport").onclick=()=>{
@@ -11186,7 +11233,7 @@ $("#btnImport").onclick=()=>{
 document.addEventListener("keydown",e=>{
   if(e.ctrlKey||e.metaKey){
     const k=e.key.toLowerCase();
-    if(k==="s"){e.preventDefault();saveState();$("#stSaved").textContent=t("savedNow");$("#stSaved").classList.add("saved");toast(t("savedToast"));}
+    if(k==="s"){e.preventDefault();if(saveState()){dirty=false;showSaved();toast(t("savedToast"));}}
     else if(k==="e"){e.preventDefault();open("#scrimExport");}
     else if(k==="o"){e.preventDefault();renderDocList();open("#scrimDocs");}
     else if(k==="f"){e.preventDefault();$("#findbar").classList.add("show");$("#findInput").focus();$("#findInput").select();}
@@ -11251,8 +11298,24 @@ function boot(){
   buildThemePicker();render();updateCursor();renderDocList();
   $("#stSaved").textContent=t("savedNow");$("#stSaved").classList.add("saved");
   // flush the pending debounced autosave on unload/hide (no dialog is shown: nothing is ever left unsaved)
-  const flush=()=>{if(dirty){clearTimeout(saveTimer);saveState();dirty=false;}};
-  window.addEventListener("beforeunload",flush);window.addEventListener("pagehide",flush);
+  const flush=()=>{if(dirty){clearTimeout(saveTimer);if(saveState())dirty=false;}};
+  window.addEventListener("beforeunload",e=>{flush();if(dirty){e.preventDefault();e.returnValue="";}});window.addEventListener("pagehide",flush);
+  window.addEventListener("storage",e=>{
+    if(e.key===LS_SET&&e.newValue){try{Object.assign(settings,JSON.parse(e.newValue));}catch(x){return;}if(!own(I18N,settings.lang))settings.lang="ro";LANG=settings.lang;applyI18n();applySettings();render();renderDocList();return;}
+    if(e.key!==LS_KEY||!e.newValue)return;
+    const d=activeDoc(),mine=d&&d.content,was=dirty;
+    mergeStored();
+    let cur=activeDoc();
+    if(!cur){if(!state.docs.length)return;state.activeId=state.docs[0].id;cur=activeDoc();}
+    if(cur!==d||cur.content!==mine){
+      /* modificări nesalvate aici, înlocuite de altă filă: textul local rămâne într-o copie */
+      if(was&&cur===d&&editor.value!==cur.content)state.docs.push(newDocObj(editor.value,cur.title+" (2)"));
+      clearTimeout(saveTimer);dirty=false;findState.matches=[];
+      editor.value=cur.content;docTitle.value=cur.title;render();updateCursor();showSaved();
+      if(was)saveState();
+    }
+    renderDocList();
+  });
   document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="hidden")flush();});
 }
 boot();
